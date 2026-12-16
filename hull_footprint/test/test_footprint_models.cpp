@@ -147,7 +147,7 @@ TEST(FootprintModels, CentroidPaddingOption)
   const auto model = collision();
   const auto q = example_pose("level_extension");
   EXPECT_EQ(model->footprint(q, 0.02, hf::Padding::CentroidPush),
-            hf::centroid_push(hf::convex_hull(model->points(q)), 0.02));
+            hf::convex_hull(hf::centroid_push(hf::convex_hull(model->points(q)), 0.02)));
   EXPECT_EQ(model->footprint(q, 0.02), hf::offset_outward(hf::convex_hull(model->points(q)), 0.02));
 }
 

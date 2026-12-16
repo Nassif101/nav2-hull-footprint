@@ -45,7 +45,16 @@ std::optional<Payload> payload_of(const Json & config)
 DiscModelConfig disc_of(const Json & disc)
 {
   DiscModelConfig config;
-  for (const auto & link : disc.at("links")) config.links.push_back({link.get<std::string>(), std::nullopt});
+  const auto & links = disc.at("links");
+  const auto radii = disc.value("radii_m", std::vector<double>{});
+  if (!radii.empty() && radii.size() != links.size()) {
+    throw std::invalid_argument("disc.radii_m needs one value per disc link (or none)");
+  }
+  for (size_t i = 0; i < links.size(); ++i) {
+    std::optional<double> radius;
+    if (!radii.empty() && radii[i] > 0.0) radius = radii[i];  // <= 0: computed from the URDF
+    config.links.push_back({links[i].get<std::string>(), radius});
+  }
   config.disc_samples = disc.value("disc_samples", 16);
   config.segment_samples = disc.value("segment_samples", 3);
   for (const auto & link : disc.at("base_links")) config.base_links.insert(link.get<std::string>());
@@ -63,9 +72,13 @@ nlohmann::ordered_json run_benchmark(const std::string & config_path, int evalua
     const auto projector = std::make_shared<const FootprintProjector>(
       read_file(urdf_path.string()), payload_of(config), config.value("base_frame", std::string("base_footprint")));
     const double padding = config.value("padding_m", 0.02);
+    const auto method = config.value("padding_method", std::string("exact"));
+    if (method != "exact" && method != "centroid") throw std::invalid_argument("padding_method must be exact or centroid");
+    const Padding padding_kind = method == "centroid" ? Padding::CentroidPush : Padding::ExactOffset;
+    const auto collision = config.value("collision", Json::object());
     const std::map<std::string, std::shared_ptr<const FootprintModel>> models = {
       {"collision", std::make_shared<const CollisionHullModel>(
-                      projector, config.at("collision").value("cylinder_sides", 16))},
+                      projector, collision.value("cylinder_sides", 16))},
       {"disc", std::make_shared<const DiscHullModel>(projector, disc_of(config.at("disc")))}};
 
     Json out;
@@ -78,7 +91,7 @@ nlohmann::ordered_json run_benchmark(const std::string & config_path, int evalua
         Polygon footprint;
         for (int k = 0; k < evaluations; ++k) {
           const auto start = Clock::now();
-          footprint = model->footprint(joints, padding);
+          footprint = model->footprint(joints, padding, padding_kind);
           times_us.push_back(std::chrono::duration<double, std::micro>(Clock::now() - start).count());
         }
         std::sort(times_us.begin(), times_us.end());
@@ -95,6 +108,7 @@ nlohmann::ordered_json run_benchmark(const std::string & config_path, int evalua
     }
     out["evaluations"] = evaluations;
     out["padding_m"] = padding;
+    out["padding_method"] = method;
     return out;
   } catch (const nlohmann::json::exception & error) {
     throw std::invalid_argument("Malformed benchmark configuration " + config_path + ": " + error.what());

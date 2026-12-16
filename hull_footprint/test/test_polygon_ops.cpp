@@ -143,7 +143,7 @@ TEST(PolygonOps, CentroidPushMovesEachVertexByDelta)
 TEST(PolygonOps, PadSelectsTheMethod)
 {
   EXPECT_EQ(hf::pad(kSquare, 0.1, hf::Padding::ExactOffset), hf::offset_outward(kSquare, 0.1));
-  EXPECT_EQ(hf::pad(kSquare, 0.1, hf::Padding::CentroidPush), hf::centroid_push(kSquare, 0.1));
+  EXPECT_EQ(hf::pad(kSquare, 0.1, hf::Padding::CentroidPush), hf::convex_hull(hf::centroid_push(kSquare, 0.1)));
 }
 
 TEST(PolygonOps, CentroidPushThrowsOnDegenerate)
@@ -173,4 +173,23 @@ TEST(PolygonOps, CentroidPushThrowsWhenAVertexIsTheCentroid)
 TEST(PolygonOps, CentroidPushThrowsOnNegativeDelta)
 {
   EXPECT_THROW(hf::centroid_push(kSquare, -0.1), std::invalid_argument);
+}
+
+TEST(PolygonOps, CentroidPadIsConvex)
+{
+  // A base rectangle and a cylinder's circumscribed polygon ahead of it: pushing each hull vertex away from the
+  // vertex centroid leaves a reflex vertex (about 5e-5 m deep) where the cylinder's short edges meet the long top
+  // edge. The padded footprint must stay convex.
+  const std::vector<hf::Point2> hull = {
+    {-0.44, -0.365}, {0.44, -0.365}, {1.002084, 0.337885}, {1.020488, 0.365429}, {1.026951, 0.397921},
+    {1.020488, 0.430412}, {1.002084, 0.457957}, {0.974539, 0.476362}, {0.942047, 0.482825}, {0.150211, 0.484009},
+    {0.137449, 0.481471}, {-0.44, 0.365}};
+  const auto padded = hf::pad(hf::convex_hull(hull), 0.02, hf::Padding::CentroidPush);
+  for (size_t i = 0; i < padded.size(); ++i) {
+    const auto & a = padded[i];
+    const auto & b = padded[(i + 1) % padded.size()];
+    const auto & c = padded[(i + 2) % padded.size()];
+    EXPECT_GE((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), -1e-12) << i;
+  }
+  EXPECT_GE(hf::contains(padded, hull).margin_m, 0.0);  // still encloses the hull
 }

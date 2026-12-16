@@ -9,6 +9,10 @@
 
 int main(int argc, char ** argv)
 {
+  const auto usage = [] {
+    std::cerr << "usage: hull_footprint_benchmark --config FILE [--evaluations N] [--output FILE]\n";
+    return 2;
+  };
   int evaluations = 5000;
   std::string config, output;
   for (int i = 1; i < argc; ++i) {
@@ -16,24 +20,32 @@ int main(int argc, char ** argv)
     if (arg == "--config" && i + 1 < argc) {
       config = argv[++i];
     } else if (arg == "--evaluations" && i + 1 < argc) {
-      evaluations = std::stoi(argv[++i]);
+      const std::string value = argv[++i];
+      size_t used = 0;
+      try {
+        evaluations = std::stoi(value, &used);
+      } catch (const std::exception &) {
+        return usage();
+      }
+      if (used != value.size() || evaluations < 1) return usage();
     } else if (arg == "--output" && i + 1 < argc) {
       output = argv[++i];
     } else {
-      config.clear();
-      break;
+      return usage();
     }
   }
-  if (config.empty()) {
-    std::cerr << "usage: hull_footprint_benchmark --config FILE [--evaluations N] [--output FILE]\n";
-    return 2;
-  }
+  if (config.empty()) return usage();
   try {
     const auto result = hull_footprint::run_benchmark(config, evaluations);
     if (output.empty()) {
       std::cout << result.dump(2) << "\n";
     } else {
-      std::ofstream(output) << result.dump(2) << "\n";
+      std::ofstream file(output);
+      file << result.dump(2) << "\n";
+      if (!file) {
+        std::cerr << "Cannot write " << output << "\n";
+        return 1;
+      }
     }
   } catch (const std::exception & error) {
     std::cerr << error.what() << "\n";

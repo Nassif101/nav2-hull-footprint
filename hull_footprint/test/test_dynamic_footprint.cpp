@@ -351,8 +351,28 @@ TEST(DynamicFootprint, CentroidPaddingAppliesToTheFootprintOnly)
   const auto update = footprint.tick(0.0);
   ASSERT_TRUE(update);
   const hf::JointMap q{{"shoulder_pan_joint", 0.2}, {"shoulder_lift_joint", 0.0}, {"wrist_1_joint", 0.0}};
-  EXPECT_EQ(update->footprint, hf::centroid_push(hf::convex_hull(model->points(q)), 0.02));
+  EXPECT_EQ(update->footprint, hf::convex_hull(hf::centroid_push(hf::convex_hull(model->points(q)), 0.02)));
   ASSERT_EQ(update->zones.size(), 2u);
   EXPECT_EQ(update->zones[0], hf::offset_outward(update->footprint, 0.05));
   EXPECT_EQ(update->zones[1], hf::offset_outward(update->footprint, 0.25));
+}
+
+namespace
+{
+// A triangle with a vertex on the y axis.
+class TriangleModel : public hf::FootprintModel
+{
+public:
+  std::vector<hf::Point2> points(const hf::JointMap &) const override { return {{0.0, 0.5}, {0.3, -0.3}, {-0.3, -0.3}}; }
+};
+}  // namespace
+
+TEST(DynamicFootprint, InflationCheckKeepsZeroCoordinates)
+{
+  // Nav2 pads each coordinate away from zero; a coordinate of exactly 0 stays: (0, 0.5) becomes (0, 0.6), radius
+  // 0.6, inside 0.605 (padding the zero too would give 0.608).
+  hf::DynamicFootprint footprint(std::make_shared<TriangleModel>(), kArm, {}, 0.0, 0.01, 0.5, 0.605, 0.1);
+  all_joints(footprint, 0.0, 0.0);
+  ASSERT_TRUE(footprint.tick(0.0));
+  EXPECT_FALSE(footprint.last_stats().beyond_inflation);
 }

@@ -160,6 +160,9 @@ Polygon centroid_push(const Polygon & polygon, double delta)
 
 Polygon pad(const Polygon & convex_ccw, double delta, Padding padding)
 {
-  return padding == Padding::CentroidPush ? centroid_push(convex_ccw, delta) : offset_outward(convex_ccw, delta);
+  // The pushed vertices of a convex polygon can leave a slightly reflex vertex: their hull keeps the footprint
+  // convex (and still encloses them).
+  if (padding == Padding::CentroidPush) return convex_hull(centroid_push(convex_ccw, delta));
+  return offset_outward(convex_ccw, delta);
 }
 }  // namespace hull_footprint

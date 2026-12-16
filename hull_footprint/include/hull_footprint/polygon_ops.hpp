@@ -27,7 +27,7 @@ Polygon centroid_push(const Polygon & polygon, double delta);
 // How a hull is padded: the exact outward offset or the paper's centroid push.
 enum class Padding { ExactOffset, CentroidPush };
 
-// offset_outward or centroid_push of a counter-clockwise convex polygon.
+// offset_outward, or the convex hull of centroid_push, of a counter-clockwise convex polygon.
 Polygon pad(const Polygon & convex_ccw, double delta, Padding padding);
 
 // Symmetric Hausdorff distance between the two polygon boundaries (sampled at <= 5 mm).
