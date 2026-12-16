@@ -29,3 +29,15 @@ jobs:
           source /opt/ros/jazzy/setup.bash
           colcon test --event-handlers console_cohesion+
           colcon test-result --verbose
+      - name: Example smoke test (headless)
+        run: |
+          apt-get install -y ros-jazzy-robot-state-publisher ros-jazzy-joint-state-publisher
+          source install/setup.bash
+          timeout -s TERM 120 ros2 launch hull_footprint_ros example.launch.py gui:=false rviz:=false &
+          launch=$!
+          ros2 run hull_footprint_ros check_footprint_ownership --owner /hull_footprint_node \
+            --topics /local_costmap/footprint /global_costmap/footprint \
+            /collision_monitor/stop_zone_in /collision_monitor/slowdown_zone_in --discovery-seconds 30
+          timeout 20 ros2 topic echo --once /local_costmap/footprint geometry_msgs/msg/Polygon
+          kill -INT $launch || true
+          wait $launch || true

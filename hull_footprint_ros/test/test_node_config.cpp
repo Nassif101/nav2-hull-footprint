@@ -81,6 +81,12 @@ TEST(NodeConfig, Payload)
   EXPECT_TRUE(config.payload->center.isApprox(Eigen::Vector3d(0.0, 0.0, 0.035)));
 }
 
+TEST(NodeConfig, RejectsZeroPayloadSize)
+{
+  const auto what = what_of({rclcpp::Parameter("payload.link", "tool0")});  // size left at [0, 0, 0]
+  EXPECT_NE(what.find("payload.size"), std::string::npos) << what;
+}
+
 TEST(NodeConfig, RejectsEmptyRobotDescription)
 {
   const auto what = what_of({rclcpp::Parameter("robot_description", "")});

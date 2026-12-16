@@ -72,10 +72,22 @@ typename rclcpp::Publisher<Message>::SharedPtr HullFootprintNode::add_output(con
 HullFootprintNode::HullFootprintNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("hull_footprint_node", options), config_(declare_config(*this)), start_s_(steady_seconds())
 {
-  const auto projector = std::make_shared<const hf::FootprintProjector>(
-    config_.robot_description, config_.payload, config_.base_frame, package_resolver());
+  std::shared_ptr<const hf::FootprintProjector> projector;
+  try {
+    projector = std::make_shared<const hf::FootprintProjector>(config_.robot_description, config_.payload,
+                                                               config_.base_frame, package_resolver());
+  } catch (const std::invalid_argument & error) {
+    throw std::invalid_argument(std::string("Parameter robot_description, base_frame or payload.link: ") +
+                                error.what());
+  }
   validate(config_, *projector);
-  const auto model = make_model(config_, projector);
+  std::shared_ptr<const hf::FootprintModel> model;
+  try {
+    model = make_model(config_, projector);
+  } catch (const std::invalid_argument & error) {
+    throw std::invalid_argument("Parameter " + std::string(config_.model == "disc" ? "disc.*" : "collision.*") +
+                                " (model " + config_.model + "): " + error.what());
+  }
   if (const auto * disc = dynamic_cast<const hf::DiscHullModel *>(model.get()); disc && !disc->uncovered_links().empty()) {
     std::string links;
     for (const auto & link : disc->uncovered_links()) links += (links.empty() ? "" : ", ") + link;
@@ -188,8 +200,7 @@ void HullFootprintNode::publish(const hf::FootprintUpdate & update)
   state.polygon = *last_footprint_;
   footprint_pub_->publish(state);
   last_state_ = state;
-  // This publish reached every matched subscriber: pending republishes would only re-inflate the costmaps again.
-  for (auto & output : outputs_) output.due.clear();
+  // Pending repeats stay: a subscriber whose side of the match is still settling may miss this publish too.
 }
 
 void HullFootprintNode::schedule_republish(Output & output, double now)

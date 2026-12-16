@@ -164,3 +164,31 @@ TEST(HullFootprintNode, RejectsAnUnknownArmJoint)
     {rclcpp::Parameter("robot_description", hfr::test::example_urdf()), rclcpp::Parameter("arm_joints", joints)});
   EXPECT_THROW(hfr::HullFootprintNode node(options), std::invalid_argument);
 }
+
+namespace
+{
+std::string construction_error(const std::vector<rclcpp::Parameter> & overrides)
+{
+  rclcpp::NodeOptions options;
+  options.arguments({"--ros-args", "--params-file", std::string(HULL_FOOTPRINT_ROS_CONFIG_DIR) + "/example.yaml"});
+  std::vector<rclcpp::Parameter> parameters{rclcpp::Parameter("robot_description", hfr::test::example_urdf())};
+  for (const auto & parameter : overrides) parameters.push_back(parameter);
+  options.parameter_overrides(parameters);
+  try {
+    hfr::HullFootprintNode node(options);
+  } catch (const std::invalid_argument & error) {
+    return error.what();
+  }
+  return "";
+}
+}  // namespace
+
+TEST(HullFootprintNode, ErrorsNameTheParameter)
+{
+  const auto disc = construction_error({rclcpp::Parameter("model", "disc"),
+                                        rclcpp::Parameter("disc.links", std::vector<std::string>{})});
+  EXPECT_NE(disc.find("disc"), std::string::npos) << disc;
+  EXPECT_NE(disc.find("Parameter"), std::string::npos) << disc;
+  const auto urdf = construction_error({rclcpp::Parameter("robot_description", "<robot name=")});
+  EXPECT_NE(urdf.find("robot_description"), std::string::npos) << urdf;
+}

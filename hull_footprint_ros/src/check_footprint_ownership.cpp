@@ -1,9 +1,9 @@
 // check_footprint_ownership --owner NODE --topics TOPIC [TOPIC ...] [--discovery-seconds S]
 //
 // A read-only check of the ROS graph: every footprint topic must be published by NODE and nothing else. Waits until
-// the topics are owned, or until the publisher lists have been stable for 2 s and still show a problem (at most S
-// seconds, default 8), prints each problem, and exits 0 when every topic is owned, 1 on a problem, 2 on a usage
-// error or an interrupted check.
+// the topics are owned, or until the publisher lists have been stable for 2 s and every topic has some publisher
+// (at most S seconds, default 8), prints each problem, and exits 0 when every topic is owned, 1 on a problem, 2 on
+// a usage error or an interrupted check.
 #include <chrono>
 #include <cmath>
 #include <iostream>
@@ -90,8 +90,13 @@ int main(int argc, char ** argv)
         last = now;
         stable_since = std::chrono::steady_clock::now();
       } else if (std::chrono::steady_clock::now() - stable_since >= std::chrono::seconds(2)) {
-        settled = true;
-        break;
+        // A topic without any publisher may still be starting: keep waiting for it until the deadline.
+        bool missing = false;
+        for (const auto & [topic, names] : last) missing = missing || names.empty();
+        if (!missing) {
+          settled = true;
+          break;
+        }
       }
     }
     if (!rclcpp::ok()) return 2;

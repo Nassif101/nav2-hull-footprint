@@ -48,7 +48,7 @@ NodeConfig declare_config(rclcpp::Node & node)
   if (!payload_link.empty()) {
     c.payload = hull_footprint::Payload{payload_link, vector3("payload.size", payload_size),
                                         vector3("payload.center", payload_center)};
-    if ((c.payload->size.array() < 0.0).any()) throw bad("payload.size", "must be non-negative");
+    if ((c.payload->size.array() <= 0.0).any()) throw bad("payload.size", "must be positive in x, y and z when payload.link is set");
   }
 
   c.cylinder_sides = static_cast<int>(node.declare_parameter<int64_t>("collision.cylinder_sides", 16));

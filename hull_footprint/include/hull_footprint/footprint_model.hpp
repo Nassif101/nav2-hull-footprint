@@ -16,7 +16,7 @@ class FootprintModel
 {
 public:
   virtual ~FootprintModel() = default;
-  // Ground points (base_footprint) whose convex hull is the unpadded footprint.
+  // Ground points (base frame) whose convex hull is the unpadded footprint.
   virtual std::vector<Point2> points(const JointMap & joints) const = 0;
   // pad(convex_hull(points(joints)), delta, padding).
   Polygon footprint(const JointMap & joints, double delta, Padding padding = Padding::ExactOffset) const;

@@ -3,7 +3,7 @@
 Configuration-dependent Nav2 footprint for mobile manipulators: the arm and its payload projected to the ground,
 hulled, padded and published at runtime. An independent ROS 2 Jazzy implementation of Sagar et al. (CoDIT 2026).
 
-<!-- GIF: the example robot's arm moving in RViz, the footprint and both collision-monitor zones following it. -->
+![The example robot moving its arm and a 1.2 m panel: the footprint (blue) and the stop (red) and slowdown (orange) zones follow it](docs/footprint.gif)
 
 Nav2 plans and checks collisions against one 2D footprint. A mobile manipulator changes its shape whenever the arm
 moves, so a fixed footprint is either too small (the arm or a carried load hits things) or too large (the robot
@@ -36,8 +36,8 @@ The authors' own implementation is
 
 What this implementation adds:
 
-- **A ROS-free C++ library** (`hull_footprint`, Eigen and urdfdom only): any planner or simulator can use the same
-  footprint.
+- **A C++ library with no ROS runtime dependencies** (`hull_footprint`, Eigen and urdfdom; built with ament_cmake):
+  any planner or simulator can use the same footprint.
 - **Both of the paper's models:**
   - `collision`: the URDF's collision shapes;
   - `disc`: the paper's link discs.
@@ -49,6 +49,7 @@ What this implementation adds:
   continuous and prismatic joints.
 - **Nav2 restarts handled:** a costmap that starts or restarts after the footprint was published still receives it.
 - **An ownership check** and an update-cost benchmark.
+- **No outside framework:** a plain ROS 2 node and a library.
 
 ## Quick start
 
@@ -59,13 +60,14 @@ mkdir -p ~/ws/src && cd ~/ws/src
 git clone https://github.com/Nassif101/nav2-hull-footprint.git
 cd ~/ws && rosdep install --from-paths src --ignore-src -y
 colcon build && source install/setup.bash
+sudo apt install ros-jazzy-robot-state-publisher ros-jazzy-joint-state-publisher ros-jazzy-joint-state-publisher-gui ros-jazzy-rviz2
 ros2 launch hull_footprint_ros example.launch.py
 ```
 
 The example starts an example mobile manipulator (a skid-steer base with a 6-joint arm carrying a 1.2 m panel), a
 slider window for its arm, the node and RViz. Move the sliders: the footprint (blue) and the stop and slowdown zones
-(red, orange) follow the arm. It needs `robot_state_publisher`, `joint_state_publisher_gui` and `rviz2`
-(`ros-jazzy-desktop` has them); the node itself needs none of them.
+(red, orange) follow the arm. The `apt install` line is for the example only; the node needs none of those packages.
+Without a display, `gui:=false rviz:=false` runs it headless.
 
 ## Use with your robot
 
@@ -73,7 +75,8 @@ slider window for its arm, the node and RViz. Move the sliders: the footprint (b
    - `arm_joints`: the joints whose motion changes the footprint;
    - `base_frame`: Nav2's `robot_base_frame`;
    - `payload.*`: the payload box, or leave `payload.link` empty for none.
-2. Start the node with your URDF:
+2. Start the node with your URDF (for a xacro robot, run `xacro my_robot.urdf.xacro > my_robot.urdf` first;
+   `package://` meshes resolve through the ament index, so source the description package's workspace):
 
    ```bash
    ros2 launch hull_footprint_ros hull_footprint.launch.py params_file:=my_robot.yaml urdf_file:=my_robot.urdf
@@ -88,6 +91,8 @@ slider window for its arm, the node and RViz. Move the sliders: the footprint (b
 
    It exits 0 when every topic is owned by the node, 1 on a problem and 2 on a usage error.
 
+   With a namespaced Nav2, set `costmap_topics` and `zones.topics` to the namespaced topics.
+
 **Required inputs:**
 - the robot's URDF as `robot_description`;
 - joint states for every entry of `arm_joints`;
@@ -100,11 +105,16 @@ slider window for its arm, the node and RViz. Move the sliders: the footprint (b
 `hull_footprint_ros/config/nav2_wiring.yaml` is an excerpt to merge into your Nav2 parameters.
 
 - **Costmaps:** Nav2's costmaps subscribe to `footprint` in their own namespace (`/local_costmap/footprint`,
-  `/global_costmap/footprint`). Keep a static `footprint` in their parameters for the time before the first
-  message, and set `nav2_padding_m` to the costmaps' `footprint_padding` so the node's inflation warning accounts
-  for it.
+  `/global_costmap/footprint`).
+  - They need a static polygon `footprint` and no `robot_radius`: with `robot_radius`, a costmap stays a circular
+    robot and ignores the polygon. The static polygon also serves until the first message.
+  - Set `nav2_padding_m` to the costmaps' `footprint_padding`, so the node's inflation warning accounts for it.
+- **Planner and controller:** they must check the footprint, not only the robot's centre. For example, set
+  `consider_footprint: true` for MPPI's `CostCritic` (Jazzy's default is `false`), and use a planner that checks
+  footprints, such as Smac Hybrid-A* or Lattice. NavFn plans for a point.
 - **Collision monitor:** each `polygon` zone takes `polygon_sub_topic: <the zone's topic>` and no static `points`,
-  since static points take priority.
+  since static points take priority. Set `polygon_subscribe_transient_local: true`, so a restarted collision
+  monitor gets the latched zone at once.
 
 ## How the footprint updates
 
@@ -157,6 +167,11 @@ slider window for its arm, the node and RViz. Move the sliders: the footprint (b
 
 ## The library
 
+```cmake
+find_package(hull_footprint REQUIRED)
+target_link_libraries(my_target hull_footprint::hull_footprint)
+```
+
 ```cpp
 #include "hull_footprint/footprint_model.hpp"
 
@@ -172,8 +187,12 @@ hull_footprint::Polygon footprint = model.footprint(joint_positions, 0.02);  // 
 `hull_footprint_benchmark` times both models over a robot's named poses:
 
 ```bash
-ros2 run hull_footprint hull_footprint_benchmark --config <ws>/src/nav2-hull-footprint/hull_footprint/example/example_robot.json
+ros2 run hull_footprint hull_footprint_benchmark --config $(ros2 pkg prefix --share hull_footprint)/example/example_robot.json
 ```
+
+The configuration takes the format of `example_robot.json`: the URDF (relative to the file), the base frame, the
+payload, the padding, the `collision` and `disc` sections, and the named poses. The benchmark has no ROS: a URDF
+with `package://` meshes needs them as `file://` paths.
 
 The example robot, 5000 updates per pose, Release build, Apple M4 (arm64 Linux container):
 
@@ -190,6 +209,8 @@ The example robot, 5000 updates per pose, Release build, Apple M4 (arm64 Linux c
   bounding box.
 - **The disc model encloses the true collision geometry** (its radii come from the primitives, with cylinders
   sampled finely). Its hull may miss a coarse cylinder polygon of the collision model by up to about 1 mm.
+- **The zones contain the robot.** A sensor that sees the arm or the payload puts points inside the stop zone, so
+  filter the robot's own returns (a self-filter) before the collision monitor.
 - **Disc coverage is reported, not enforced.** Collision geometry on links in neither `disc.links` nor
   `disc.base_links` is not covered by the disc model. The node warns at startup, naming those links; cover a
   gripper with the payload box.
