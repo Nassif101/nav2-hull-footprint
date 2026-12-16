@@ -1,0 +1,61 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.5
+      Plane Cell Count: 10
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Alpha: 0.8
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Polygon
+      Name: Footprint
+      Enabled: true
+      Color: 25; 118; 210
+      Topic:
+        Value: /hull_footprint_node/footprint
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Polygon
+      Name: Stop zone
+      Enabled: true
+      Color: 211; 47; 47
+      Topic:
+        Value: /collision_monitor/stop_zone_in
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Polygon
+      Name: Slowdown zone
+      Enabled: true
+      Color: 245; 124; 0
+      Topic:
+        Value: /collision_monitor/slowdown_zone_in
+        Durability Policy: Transient Local
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: base_footprint
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 4.5
+      Focal Point:
+        X: 0.3
+        Y: 0
+        Z: 0.5
+      Pitch: 0.75
+      Yaw: 0.6
+      Name: Current View
+      Target Frame: <Fixed Frame>

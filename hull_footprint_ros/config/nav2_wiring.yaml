@@ -1,0 +1,39 @@
+# How Nav2 consumes hull_footprint_node's topics (an excerpt to merge into your Nav2 parameters, not a full file).
+#
+# Costmaps: Nav2's Costmap2DROS subscribes to "footprint" in its own namespace (/local_costmap/footprint,
+# /global_costmap/footprint for the default node names). The static footprint below is used until the first
+# message arrives; keep footprint_padding equal to hull_footprint_node's nav2_padding_m.
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      robot_base_frame: base_footprint          # = hull_footprint_node's base_frame
+      footprint: "[[0.45, 0.37], [0.45, -0.37], [-0.45, -0.37], [-0.45, 0.37]]"
+      footprint_padding: 0.0
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      robot_base_frame: base_footprint
+      footprint: "[[0.45, 0.37], [0.45, -0.37], [-0.45, -0.37], [-0.45, 0.37]]"
+      footprint_padding: 0.0
+
+# Collision monitor: each zone follows hull_footprint_node's zone topic. Leave "points" out: static points take
+# priority over polygon_sub_topic.
+collision_monitor:
+  ros__parameters:
+    base_frame_id: base_footprint
+    polygons: ["StopZone", "SlowdownZone"]
+    StopZone:
+      type: "polygon"
+      action_type: "stop"
+      polygon_sub_topic: "/collision_monitor/stop_zone_in"
+      min_points: 4
+      visualize: true
+      polygon_pub_topic: "polygon_stop"
+    SlowdownZone:
+      type: "polygon"
+      action_type: "slowdown"
+      slowdown_ratio: 0.3
+      polygon_sub_topic: "/collision_monitor/slowdown_zone_in"
+      min_points: 4
+      visualize: true
+      polygon_pub_topic: "polygon_slowdown"
