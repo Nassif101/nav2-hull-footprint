@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -87,10 +88,10 @@ std::shared_ptr<const hf::FootprintModel> disc()
 }
 }  // namespace
 
-TEST(CollisionModel, MatchesProjectorBounds)
+TEST(FootprintModels, MatchesProjectorBounds)
 {
-  // Independent reference rectangles (x min, x max, y min, y max) measured for these poses, each the projected
-  // bounds plus a 0.02 m perimeter allowance.
+  // Reference rectangles (x min, x max, y min, y max) for these poses, drawn independently of this code as the
+  // robot's projected bounds plus a 0.02 m perimeter allowance.
   const std::vector<std::pair<std::string, std::array<double, 4>>> references = {
     {"home", {-0.7, 0.54, -0.62, 0.62}},
     {"vertical_carry", {-0.7, 0.54, -0.385, 0.385}},
@@ -104,7 +105,7 @@ TEST(CollisionModel, MatchesProjectorBounds)
   }
 }
 
-TEST(DiscModel, ContainsCollisionOverSweep)
+TEST(FootprintModels, ContainsCollisionOverSweep)
 {
   const auto collision_model = collision();
   const auto disc_model = disc();
@@ -114,7 +115,7 @@ TEST(DiscModel, ContainsCollisionOverSweep)
   }
 }
 
-TEST(DiscModel, RadiiFromUrdf)
+TEST(FootprintModels, RadiiFromUrdf)
 {
   const auto config = example_disc_config();
   const hf::DiscHullModel model(projector(), config);
@@ -129,7 +130,7 @@ TEST(DiscModel, RadiiFromUrdf)
   }
 }
 
-TEST(Models, FiniteOutputOverSweep)
+TEST(FootprintModels, FiniteOutputOverSweep)
 {
   for (const auto & model : {collision(), disc()}) {
     for (const auto & [name, joints] : sweep()) {
@@ -141,7 +142,7 @@ TEST(Models, FiniteOutputOverSweep)
   }
 }
 
-TEST(Models, CentroidPaddingOption)
+TEST(FootprintModels, CentroidPaddingOption)
 {
   const auto model = collision();
   const auto q = example_pose("level_extension");
@@ -150,18 +151,98 @@ TEST(Models, CentroidPaddingOption)
   EXPECT_EQ(model->footprint(q, 0.02), hf::offset_outward(hf::convex_hull(model->points(q)), 0.02));
 }
 
-TEST(DiscModel, WithoutPayload)
+TEST(FootprintModels, WithoutPayload)
 {
   const hf::DiscHullModel with(projector(), example_disc_config());
   const hf::DiscHullModel without(bare_projector(), example_disc_config());
   for (const auto & name : example_pose_names()) {
-    EXPECT_EQ(without.points(example_pose(name)).size() + 8, with.points(example_pose(name)).size()) << name;
+    const auto all = with.points(example_pose(name));
+    const auto bare = without.points(example_pose(name));
+    ASSERT_EQ(bare.size() + 8, all.size()) << name;
+    EXPECT_TRUE(std::equal(bare.begin(), bare.end(), all.begin())) << name;  // the payload corners come last
   }
 }
 
-TEST(DiscModel, RadiiIgnoreThePayload)
+TEST(FootprintModels, RadiiIgnoreThePayload)
 {
   const hf::DiscHullModel with(projector(), example_disc_config());
   const hf::DiscHullModel without(bare_projector(), example_disc_config());
   EXPECT_EQ(with.radii(), without.radii());
+  // The payload on a link that has collision geometry of its own: that geometry still counts.
+  auto on_wrist = example_payload();
+  on_wrist.link = "wrist_3_link";
+  const hf::DiscHullModel wrist(std::make_shared<const hf::FootprintProjector>(example_urdf(), on_wrist),
+                                example_disc_config());
+  EXPECT_EQ(wrist.radii(), without.radii());
+}
+
+TEST(FootprintModels, DiscRadiiOfTheExample)
+{
+  const hf::DiscHullModel model(projector(), example_disc_config());
+  const std::vector<double> expected{0.11, 0.085, 0.07, 0.065, 0.055, 0.06, 0.0};  // shoulder_pan_link .. tool0
+  ASSERT_EQ(model.radii().size(), expected.size());
+  for (size_t i = 0; i < expected.size(); ++i) EXPECT_NEAR(model.radii()[i], expected[i], 1e-12) << i;
+}
+
+TEST(FootprintModels, DiscRejectsSegmentSamplesBelowOne)
+{
+  auto config = example_disc_config();
+  config.segment_samples = 0;
+  EXPECT_THROW(hf::DiscHullModel(projector(), config), std::invalid_argument);
+}
+
+TEST(FootprintModels, DiscRejectsBadRadiiAndUnknownLinks)
+{
+  auto negative = example_disc_config();
+  negative.links[1].radius_m = -0.1;
+  EXPECT_THROW(hf::DiscHullModel(projector(), negative), std::invalid_argument);
+  auto nan = example_disc_config();
+  nan.links[1].radius_m = std::nan("");
+  EXPECT_THROW(hf::DiscHullModel(projector(), nan), std::invalid_argument);
+  auto base = example_disc_config();
+  base.base_links.insert("no_such_link");
+  EXPECT_THROW(hf::DiscHullModel(projector(), base), std::invalid_argument);
+  auto link = example_disc_config();
+  link.links.push_back({"no_such_link", std::nullopt});
+  EXPECT_THROW(hf::DiscHullModel(projector(), link), std::invalid_argument);
+}
+
+TEST(FootprintModels, DiscRejectsABrokenChain)
+{
+  // Out of order: wrist_1_link is not below wrist_2_link.
+  auto swapped = example_disc_config();
+  std::swap(swapped.links[3], swapped.links[4]);
+  EXPECT_THROW(hf::DiscHullModel(projector(), swapped), std::invalid_argument);
+  // A skipped link: the segment from shoulder_pan_link to forearm_link crosses two moving joints.
+  auto skipped = example_disc_config();
+  skipped.links.erase(skipped.links.begin() + 1);
+  skipped.base_links.insert("upper_arm_link");
+  EXPECT_THROW(hf::DiscHullModel(projector(), skipped), std::invalid_argument);
+}
+
+TEST(FootprintModels, DiscRejectsAPrismaticSegment)
+{
+  const std::string urdf =
+    "<robot name=\"lift\"><link name=\"base_footprint\"/>"
+    "<link name=\"base_link\"><collision><geometry><box size=\"0.6 0.4 0.2\"/></geometry></collision></link>"
+    "<link name=\"column\"><collision><geometry><box size=\"0.1 0.1 1\"/></geometry></collision></link>"
+    "<link name=\"carriage\"><collision><geometry><box size=\"0.2 0.2 0.2\"/></geometry></collision></link>"
+    "<joint name=\"mount\" type=\"fixed\"><parent link=\"base_footprint\"/><child link=\"base_link\"/></joint>"
+    "<joint name=\"turn\" type=\"continuous\"><parent link=\"base_link\"/><child link=\"column\"/>"
+    "<axis xyz=\"0 0 1\"/></joint>"
+    "<joint name=\"slide\" type=\"prismatic\"><parent link=\"column\"/><child link=\"carriage\"/>"
+    "<axis xyz=\"1 0 0\"/><limit lower=\"0\" upper=\"1\" effort=\"1\" velocity=\"1\"/></joint></robot>";
+  const auto lift = std::make_shared<const hf::FootprintProjector>(urdf, std::nullopt);
+  hf::DiscModelConfig config;
+  config.links = {{"column", std::nullopt}, {"carriage", std::nullopt}};
+  config.base_links = {"base_link"};
+  EXPECT_THROW(hf::DiscHullModel(lift, config), std::invalid_argument);
+}
+
+TEST(FootprintModels, DiscReportsUncoveredLinks)
+{
+  EXPECT_TRUE(hf::DiscHullModel(projector(), example_disc_config()).uncovered_links().empty());
+  auto config = example_disc_config();
+  config.base_links.erase("arm_mount_link");
+  EXPECT_EQ(hf::DiscHullModel(projector(), config).uncovered_links(), std::vector<std::string>{"arm_mount_link"});
 }

@@ -44,7 +44,7 @@ struct DiscModelConfig
 {
   std::vector<DiscLink> links;       // kinematic chain order, shoulder to tool
   int disc_samples = 16;             // N_d: sides of each circumscribed disc polygon
-  int segment_samples = 3;           // N_s: segment discs at j = 0..N_s between origins
+  int segment_samples = 3;           // N_s >= 1: segment discs at j = 0..N_s between origins
   std::set<std::string> base_links;  // links of the base point set B (projected at zero joints)
 };
 
@@ -54,17 +54,23 @@ struct DiscModelConfig
 // largest 3D distance from link i's collision points to the segment from its origin to the
 // next link's origin (the last link: to its own origin), rounded up to 0.005 m; that capsule
 // is rigid in link i, so its projection encloses the link's in every pose.
+// The links must form a chain: each link below the previous one, through fixed joints and one last revolute or
+// continuous joint, so its origin is fixed in the previous link. The constructor throws std::invalid_argument
+// otherwise, and for an unknown link, a negative or non-finite radius, or segment_samples below 1. Collision
+// geometry on a link in neither set is not covered by the discs: uncovered_links() names those links.
 class DiscHullModel : public FootprintModel
 {
 public:
   DiscHullModel(std::shared_ptr<const FootprintProjector> projector, DiscModelConfig config);
   std::vector<Point2> points(const JointMap & joints) const override;
   const std::vector<double> & radii() const { return radii_; }
+  const std::vector<std::string> & uncovered_links() const { return uncovered_; }
 
 private:
   std::shared_ptr<const FootprintProjector> projector_;
   DiscModelConfig config_;
   std::vector<double> radii_;
   std::vector<Point2> base_points_;
+  std::vector<std::string> uncovered_;
 };
 }  // namespace hull_footprint

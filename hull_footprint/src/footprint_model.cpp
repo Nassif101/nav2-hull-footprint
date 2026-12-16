@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <stdexcept>
+#include <string>
 
 namespace hull_footprint
 {
@@ -14,6 +16,25 @@ double segment_distance(const Eigen::Vector3d & a, const Eigen::Vector3d & b, co
   const double length2 = e.squaredNorm();
   const double t = length2 > 0.0 ? std::clamp((p - a).dot(e) / length2, 0.0, 1.0) : 0.0;
   return (p - a - t * e).norm();
+}
+
+// Throws unless `to` lies below `from` through fixed joints and one last revolute or continuous joint (the joint
+// of `to` itself), so the origin of `to` is fixed in `from`.
+void check_segment(const urdf::ModelInterface & model, const std::string & from, const std::string & to)
+{
+  auto link = model.getLink(to);
+  bool last = true;
+  while (link && link->name != from) {
+    const auto & joint = link->parent_joint;
+    if (!joint) throw std::invalid_argument("Disc link " + to + " is not below " + from);
+    const bool moving_ok = last && (joint->type == urdf::Joint::REVOLUTE || joint->type == urdf::Joint::CONTINUOUS);
+    if (joint->type != urdf::Joint::FIXED && !moving_ok) {
+      throw std::invalid_argument("Disc links " + from + " -> " + to + ": joint " + joint->name +
+                                  " moves the segment's end; list the links in chain order without gaps");
+    }
+    last = false;
+    link = model.getLink(joint->parent_link_name);
+  }
 }
 
 // Centre plus a circumscribed `sides`-gon of radius r (just the centre when r is 0).
@@ -53,13 +74,33 @@ DiscHullModel::DiscHullModel(std::shared_ptr<const FootprintProjector> projector
   if (config_.links.empty()) throw std::invalid_argument("DiscHullModel needs at least one link");
   if (config_.base_links.empty()) throw std::invalid_argument("DiscHullModel needs base links");
   if (config_.disc_samples < 3) throw std::invalid_argument("disc_samples must be at least 3");
-  if (config_.segment_samples < 0) throw std::invalid_argument("segment_samples must be at least 0");
+  if (config_.segment_samples < 1) throw std::invalid_argument("segment_samples must be at least 1");
+  const auto & model = projector_->model();
+  std::set<std::string> chain;
+  for (const auto & link : config_.links) {
+    if (!model.getLink(link.link)) throw std::invalid_argument("Unknown disc link " + link.link);
+    if (link.radius_m && !(std::isfinite(*link.radius_m) && *link.radius_m >= 0.0)) {
+      throw std::invalid_argument("The radius of disc link " + link.link + " must be finite and non-negative");
+    }
+    chain.insert(link.link);
+  }
+  for (const auto & link : config_.base_links) {
+    if (!model.getLink(link)) throw std::invalid_argument("Unknown base link " + link);
+  }
+  for (size_t i = 0; i + 1 < config_.links.size(); ++i) check_segment(model, config_.links[i].link, config_.links[i + 1].link);
+  std::set<std::string> uncovered;
+  for (const auto & primitive : projector_->primitives()) {
+    if (!primitive.is_payload && !chain.count(primitive.link) && !config_.base_links.count(primitive.link)) {
+      uncovered.insert(primitive.link);
+    }
+  }
+  uncovered_.assign(uncovered.begin(), uncovered.end());
   base_points_ = projector_->projected_points({}, {16, config_.base_links, false});
   if (base_points_.empty()) throw std::invalid_argument("the base links have no collision geometry");
 
-  // Capsule radius of each link about the segment from its origin to the next link's origin.
-  // A child link's origin is its joint origin, fixed in the parent link whatever the joint
-  // angle, so the zero-pose relative transform gives it.
+  // Capsule radius of each link about the segment from its origin to the next link's origin. The next link's origin
+  // is its joint origin, fixed in this link whatever the joint angle (check_segment), so the zero-pose relative
+  // transform gives it.
   const JointMap zero;
   for (size_t i = 0; i < config_.links.size(); ++i) {
     const auto & link = config_.links[i];
