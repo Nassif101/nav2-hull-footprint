@@ -1,0 +1,108 @@
+{
+  "urdf": "example_robot.urdf",
+  "base_frame": "base_footprint",
+  "padding_m": 0.02,
+  "payload": {
+    "link": "tool0",
+    "size": [
+      1.2,
+      1.2,
+      0.04
+    ],
+    "center": [
+      0,
+      0,
+      0.035
+    ]
+  },
+  "arm_joints": [
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint"
+  ],
+  "poses": {
+    "home": {
+      "shoulder_pan_joint": 0,
+      "shoulder_lift_joint": 0,
+      "elbow_joint": 0,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": 0,
+      "wrist_3_joint": 0
+    },
+    "vertical_carry": {
+      "shoulder_pan_joint": 1.5707963267948966,
+      "shoulder_lift_joint": 0,
+      "elbow_joint": 0,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": 1.5707963267948966,
+      "wrist_3_joint": 0
+    },
+    "level_extension": {
+      "shoulder_pan_joint": 0,
+      "shoulder_lift_joint": 1.5707963267948966,
+      "elbow_joint": 0,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": -1.5707963267948966,
+      "wrist_3_joint": 0
+    },
+    "carry": {
+      "shoulder_pan_joint": 0,
+      "shoulder_lift_joint": 0.968,
+      "elbow_joint": -1.735,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": 0.767,
+      "wrist_3_joint": 0
+    },
+    "vertical_carry_right": {
+      "shoulder_pan_joint": -1.5707963267948966,
+      "shoulder_lift_joint": 0,
+      "elbow_joint": 0,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": 1.5707963267948966,
+      "wrist_3_joint": 0
+    },
+    "fold": {
+      "shoulder_pan_joint": 0,
+      "shoulder_lift_joint": 1.236,
+      "elbow_joint": -2.156,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": 0.92,
+      "wrist_3_joint": 0
+    },
+    "fold_back": {
+      "shoulder_pan_joint": 0,
+      "shoulder_lift_joint": -0.883,
+      "elbow_joint": 2.155,
+      "wrist_1_joint": 0,
+      "wrist_2_joint": -1.272,
+      "wrist_3_joint": 0
+    }
+  },
+  "collision": {
+    "cylinder_sides": 16
+  },
+  "disc": {
+    "links": [
+      "shoulder_pan_link",
+      "upper_arm_link",
+      "forearm_link",
+      "wrist_1_link",
+      "wrist_2_link",
+      "wrist_3_link",
+      "tool0"
+    ],
+    "base_links": [
+      "base_link",
+      "front_left_wheel_link",
+      "front_right_wheel_link",
+      "rear_left_wheel_link",
+      "rear_right_wheel_link",
+      "arm_mount_link"
+    ],
+    "disc_samples": 16,
+    "segment_samples": 3
+  }
+}
