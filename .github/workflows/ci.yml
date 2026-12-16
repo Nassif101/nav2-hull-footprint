@@ -7,7 +7,8 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
-    container: ros:jazzy
+    # The official ros image through AWS ECR Public (Docker Hub rate-limits shared runners).
+    container: public.ecr.aws/docker/library/ros:jazzy
     defaults:
       run:
         shell: bash
