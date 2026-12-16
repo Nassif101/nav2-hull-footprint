@@ -1,6 +1,7 @@
 # hull_footprint_node parameters for the example robot (hull_footprint/example/example_robot.urdf), which the
-# launch files pass as robot_description. Every parameter and its default: README, "Parameters".
-hull_footprint_node:
+# launch files pass as robot_description. Every parameter and its default: README, "Parameters". Floating-point
+# parameters need a decimal point (20.0, not 20).
+/**:  # any node name and namespace the launch gives it
   ros__parameters:
     base_frame: base_footprint
     model: collision              # collision (URDF collision shapes) or disc (the paper's disc method)
@@ -26,3 +27,5 @@ hull_footprint_node:
       names: [stop, slowdown]
       topics: [/collision_monitor/stop_zone_in, /collision_monitor/slowdown_zone_in]
       margins_m: [0.05, 0.3]
+    inflation_radius_m: 1.2       # your costmaps' inflation_radius: warn when the footprint reaches beyond it
+    nav2_padding_m: 0.0           # your costmaps' footprint_padding (Nav2's default is 0.01)

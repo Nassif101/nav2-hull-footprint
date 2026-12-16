@@ -32,10 +32,11 @@ install(TARGETS hull_footprint_node check_footprint_ownership DESTINATION lib/${
 install(DIRECTORY config launch rviz DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
-  find_package(ament_cmake_gtest REQUIRED)
+  find_package(ament_cmake_ros REQUIRED)
   find_package(nlohmann_json REQUIRED)
+  # Each test runs in its own ROS domain: no crosstalk with a running stack or between tests.
   foreach(name node_config node ownership)
-    ament_add_gtest(test_${name} test/test_${name}.cpp TIMEOUT 60)
+    ament_add_ros_isolated_gtest(test_${name} test/test_${name}.cpp TIMEOUT 90)
     target_link_libraries(test_${name} hull_footprint_node_core nlohmann_json::nlohmann_json)
     target_compile_definitions(test_${name} PRIVATE
       HULL_FOOTPRINT_ROS_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")

@@ -84,7 +84,7 @@ NodeConfig declare_config(rclcpp::Node & node)
   c.nav2_padding_m = node.declare_parameter<double>("nav2_padding_m", 0.0);
   c.joint_states_topic = node.declare_parameter<std::string>("joint_states_topic", "/joint_states");
   c.cmd_vel_topic = node.declare_parameter<std::string>("cmd_vel_topic", "/cmd_vel");
-  c.cmd_vel_stamped = node.declare_parameter<bool>("cmd_vel_stamped", true);
+  c.cmd_vel_stamped = node.declare_parameter<bool>("cmd_vel_stamped", false);
   c.footprint_topic = node.declare_parameter<std::string>("footprint_topic", "~/footprint");
   return c;
 }
@@ -92,9 +92,17 @@ NodeConfig declare_config(rclcpp::Node & node)
 void validate(const NodeConfig & config, const hull_footprint::FootprintProjector & projector)
 {
   const auto & model = projector.model();
+  std::string unknown, fixed;
   for (const auto & joint : config.arm_joints) {
-    if (!model.getJoint(joint)) throw bad("arm_joints", "the URDF has no joint " + joint);
+    const auto found = model.getJoint(joint);
+    if (!found) {
+      unknown += (unknown.empty() ? "" : ", ") + joint;
+    } else if (found->type == urdf::Joint::FIXED) {
+      fixed += (fixed.empty() ? "" : ", ") + joint;
+    }
   }
+  if (!unknown.empty()) throw bad("arm_joints", "the URDF has no joint " + unknown);
+  if (!fixed.empty()) throw bad("arm_joints", "fixed joints never appear on joint states: " + fixed);
   if (config.model != "disc") return;
   for (const auto & link : config.disc.links) {
     if (!model.getLink(link.link)) throw bad("disc.links", "the URDF has no link " + link.link);

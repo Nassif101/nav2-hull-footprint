@@ -43,7 +43,8 @@ struct NodeConfig
 // non-positive rate).
 NodeConfig declare_config(rclcpp::Node & node);
 
-// Throws std::invalid_argument for an arm joint or disc link the URDF does not have.
+// Throws std::invalid_argument naming every arm joint the URDF does not have or has as a fixed joint, and the disc
+// links it does not have.
 void validate(const NodeConfig & config, const hull_footprint::FootprintProjector & projector);
 
 std::shared_ptr<const hull_footprint::FootprintModel> make_model(
