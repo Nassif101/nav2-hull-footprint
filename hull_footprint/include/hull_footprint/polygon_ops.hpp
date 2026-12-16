@@ -20,10 +20,11 @@ Polygon convex_hull(const std::vector<Point2> & points);
 Polygon offset_outward(const Polygon & convex_ccw, double delta);
 
 // The padding of Sagar, Long and Garcia Santiago (CoDIT 2026, Eq. 8): each vertex pushed by `delta` away from
-// the vertex centroid. Throws std::invalid_argument for fewer than 3 vertices.
+// the vertex centroid. Throws std::invalid_argument for fewer than 3 vertices, a negative delta, or a vertex on the
+// centroid.
 Polygon centroid_push(const Polygon & polygon, double delta);
 
-// How a hull is padded: the exact outward offset (default) or the paper's centroid push.
+// How a hull is padded: the exact outward offset or the paper's centroid push.
 enum class Padding { ExactOffset, CentroidPush };
 
 // offset_outward or centroid_push of a counter-clockwise convex polygon.

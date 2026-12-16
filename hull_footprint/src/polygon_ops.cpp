@@ -138,9 +138,11 @@ double circumscribed_radius(const Polygon & polygon)
   for (const auto & [x, y] : polygon) radius = std::max(radius, std::hypot(x, y));
   return radius;
 }
+
 Polygon centroid_push(const Polygon & polygon, double delta)
 {
   if (polygon.size() < 3) throw std::invalid_argument("centroid_push needs at least 3 vertices");
+  if (delta < 0.0) throw std::invalid_argument("centroid_push needs a non-negative delta");
   double cx = 0.0, cy = 0.0;
   for (const auto & v : polygon) {
     cx += v[0] / polygon.size();
@@ -150,6 +152,7 @@ Polygon centroid_push(const Polygon & polygon, double delta)
   pushed.reserve(polygon.size());
   for (const auto & v : polygon) {
     const double n = std::hypot(v[0] - cx, v[1] - cy);
+    if (n < 1e-12) throw std::invalid_argument("centroid_push: a vertex lies on the vertex centroid");
     pushed.push_back({v[0] + delta * (v[0] - cx) / n, v[1] + delta * (v[1] - cy) / n});
   }
   return pushed;
