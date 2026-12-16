@@ -1,0 +1,28 @@
+# hull_footprint_node parameters for the example robot (hull_footprint/example/example_robot.urdf), which the
+# launch files pass as robot_description. Every parameter and its default: README, "Parameters".
+hull_footprint_node:
+  ros__parameters:
+    base_frame: base_footprint
+    model: collision              # collision (URDF collision shapes) or disc (the paper's disc method)
+    padding_m: 0.02
+    padding_method: exact         # exact (outward offset) or centroid (the paper's Eq. 8)
+    change_threshold_m: 0.01
+    rate_hz: 20.0
+    stale_after_s: 0.5
+    arm_joints: [shoulder_pan_joint, shoulder_lift_joint, elbow_joint, wrist_1_joint, wrist_2_joint, wrist_3_joint]
+    payload:                      # a box rigidly attached to payload.link; leave link empty for none
+      link: tool0
+      size: [1.2, 1.2, 0.04]
+      center: [0.0, 0.0, 0.035]
+    collision:
+      cylinder_sides: 16
+    disc:
+      links: [shoulder_pan_link, upper_arm_link, forearm_link, wrist_1_link, wrist_2_link, wrist_3_link, tool0]
+      base_links: [base_link, front_left_wheel_link, front_right_wheel_link, rear_left_wheel_link, rear_right_wheel_link, arm_mount_link]
+      disc_samples: 16
+      segment_samples: 3
+    costmap_topics: [/local_costmap/footprint, /global_costmap/footprint]
+    zones:                        # collision-monitor polygons: the footprint grown by each margin
+      names: [stop, slowdown]
+      topics: [/collision_monitor/stop_zone_in, /collision_monitor/slowdown_zone_in]
+      margins_m: [0.05, 0.3]
