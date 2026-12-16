@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>hull_footprint</name>
+  <version>0.1.0</version>
+  <description>Configuration-dependent footprint of a mobile manipulator: ground projection of the robot and its payload, convex hull and padding (no ROS graph).</description>
+  <maintainer email="57049131+Nassif101@users.noreply.github.com">Mohamad Nassif</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
