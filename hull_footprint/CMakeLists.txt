@@ -12,7 +12,8 @@ add_library(hull_footprint
   src/polygon_ops.cpp
   src/robot_model.cpp
   src/stl.cpp
-  src/projection.cpp)
+  src/projection.cpp
+  src/footprint_model.cpp)
 target_compile_features(hull_footprint PUBLIC cxx_std_17)
 target_compile_options(hull_footprint PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(hull_footprint PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -30,7 +31,7 @@ ament_export_dependencies(Eigen3 urdfdom)
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   find_package(nlohmann_json REQUIRED)
-  foreach(name polygon_ops robot_model projection)
+  foreach(name polygon_ops robot_model projection footprint_models)
     ament_add_gtest(test_${name} test/test_${name}.cpp)
     target_link_libraries(test_${name} hull_footprint nlohmann_json::nlohmann_json)
     target_compile_definitions(test_${name} PRIVATE HULL_FOOTPRINT_EXAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/example")

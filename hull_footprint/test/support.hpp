@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "hull_footprint/footprint_model.hpp"
 #include "hull_footprint/projection.hpp"
 
 namespace hull_footprint::test
@@ -56,5 +57,16 @@ inline std::vector<std::string> example_pose_names()
   std::vector<std::string> names;
   for (const auto & [name, joints] : example_json().at("poses").items()) names.push_back(name);
   return names;
+}
+
+inline DiscModelConfig example_disc_config()
+{
+  const auto & disc = example_json().at("disc");
+  DiscModelConfig config;
+  for (const auto & link : disc.at("links")) config.links.push_back({link.get<std::string>(), std::nullopt});
+  config.disc_samples = disc.at("disc_samples").get<int>();
+  config.segment_samples = disc.at("segment_samples").get<int>();
+  for (const auto & link : disc.at("base_links")) config.base_links.insert(link.get<std::string>());
+  return config;
 }
 }  // namespace hull_footprint::test
