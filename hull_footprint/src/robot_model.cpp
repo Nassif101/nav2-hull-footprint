@@ -30,12 +30,12 @@ bool is_stl(const std::string & uri)
   return extension == ".stl";
 }
 
-std::string mesh_path(const std::string & link, const std::string & uri, const MeshResolver & resolver)
+std::string mesh_path(const std::string & uri, const MeshResolver & resolver)
 {
   const std::string file = "file://";
   if (uri.rfind(file, 0) == 0) return uri.substr(file.size());
   if (uri.find("://") == std::string::npos) return uri;
-  if (!resolver) throw std::invalid_argument("Link " + link + ": no resolver for the mesh URI " + uri);
+  if (!resolver) throw std::invalid_argument("no resolver for the mesh URI " + uri);
   return resolver(uri);
 }
 
@@ -45,10 +45,15 @@ Primitive mesh_box(const std::string & link, const Eigen::Isometry3d & pose, con
 {
   if (!is_stl(mesh.filename)) {
     throw std::invalid_argument("Link " + link + ": the collision mesh " + mesh.filename +
-                                " is not an STL file; use an STL mesh, collision primitives, or the disc model "
-                                "with a radius for this link");
+                                " is not an STL file; use an STL mesh or collision primitives (box, cylinder, "
+                                "sphere)");
   }
-  const auto vertices = read_stl_vertices(mesh_path(link, mesh.filename, resolver));
+  std::vector<Eigen::Vector3d> vertices;
+  try {
+    vertices = read_stl_vertices(mesh_path(mesh.filename, resolver));
+  } catch (const std::exception & error) {
+    throw std::invalid_argument("Link " + link + " (" + mesh.filename + "): " + error.what());
+  }
   if (vertices.empty()) throw std::invalid_argument("Link " + link + ": the mesh " + mesh.filename + " is empty");
   const Eigen::Vector3d scale(mesh.scale.x, mesh.scale.y, mesh.scale.z);
   Eigen::Vector3d lo = Eigen::Vector3d::Constant(std::numeric_limits<double>::infinity());

@@ -179,9 +179,44 @@ TEST(Projection, PrismaticJointTranslates)
     "<robot name=\"lift\"><link name=\"base_footprint\"/>"
     "<link name=\"carriage\"><collision><geometry><box size=\"0.2 0.2 0.2\"/></geometry></collision></link>"
     "<joint name=\"slide\" type=\"prismatic\"><parent link=\"base_footprint\"/><child link=\"carriage\"/>"
-    "<origin xyz=\"0.5 0 0\" rpy=\"0 0 0\"/><axis xyz=\"1 0 0\"/>"
+    "<origin xyz=\"0.5 0 0\" rpy=\"0 0 1.5707963267948966\"/><axis xyz=\"1 0 0\"/>"
     "<limit lower=\"0\" upper=\"1\" effort=\"1\" velocity=\"1\"/></joint></robot>";
   const hf::FootprintProjector lift(urdf, std::nullopt);
-  EXPECT_NEAR(lift.link_pose("carriage", {}).translation().x(), 0.5, 1e-12);
-  EXPECT_NEAR(lift.link_pose("carriage", {{"slide", 0.3}}).translation().x(), 0.8, 1e-12);
+  // The axis is in the joint frame, turned 90 degrees: the carriage moves along the parent's y.
+  EXPECT_TRUE(lift.link_pose("carriage", {}).translation().isApprox(Eigen::Vector3d(0.5, 0.0, 0.0), 1e-12));
+  EXPECT_TRUE(lift.link_pose("carriage", {{"slide", 0.3}}).translation().isApprox(Eigen::Vector3d(0.5, 0.3, 0.0), 1e-9));
+}
+
+TEST(Projection, BaseFrameBelowTheRoot)
+{
+  // Rooted at base_link, with base_footprint below it (turned and offset): base_link and the wheel are not below
+  // the base frame.
+  const std::string urdf =
+    "<robot name=\"rooted\">"
+    "<link name=\"base_link\"><collision><geometry><box size=\"0.6 0.4 0.2\"/></geometry></collision></link>"
+    "<link name=\"base_footprint\"/>"
+    "<link name=\"wheel\"><collision><origin xyz=\"0 0 0\" rpy=\"1.5707963267948966 0 0\"/>"
+    "<geometry><cylinder radius=\"0.1\" length=\"0.05\"/></geometry></collision></link>"
+    "<joint name=\"footprint\" type=\"fixed\"><parent link=\"base_link\"/><child link=\"base_footprint\"/>"
+    "<origin xyz=\"0.05 -0.02 -0.15\" rpy=\"0 0 0.3\"/></joint>"
+    "<joint name=\"wheel_joint\" type=\"continuous\"><parent link=\"base_link\"/><child link=\"wheel\"/>"
+    "<origin xyz=\"0.2 0.25 -0.05\" rpy=\"0 0 0\"/><axis xyz=\"0 1 0\"/></joint></robot>";
+  const hf::FootprintProjector rooted(urdf, std::nullopt, "base_link");
+  const hf::FootprintProjector footprint(urdf, std::nullopt, "base_footprint");
+  const hf::JointMap q{{"wheel_joint", 0.7}};
+  const Eigen::Isometry3d base_to_footprint = rooted.link_pose("base_footprint", q);
+  EXPECT_TRUE(footprint.link_pose("wheel", q).isApprox(base_to_footprint.inverse() * rooted.link_pose("wheel", q), 1e-12));
+  EXPECT_TRUE(footprint.link_pose("base_link", q).isApprox(base_to_footprint.inverse(), 1e-12));
+  // The projected points are the base_link points in the base_footprint frame (x, y of the 3D points).
+  const auto points = footprint.projected_points(q, {16, {}, true});
+  const auto reference = rooted.projected_points(q, {16, {}, true});
+  ASSERT_EQ(points.size(), reference.size());
+  ASSERT_FALSE(points.empty());
+  // A pure yaw between the frames keeps z out of x, y: a point maps by the planar transform.
+  const double c = std::cos(0.3), s = std::sin(0.3);
+  for (size_t i = 0; i < points.size(); ++i) {
+    const double dx = reference[i][0] - 0.05, dy = reference[i][1] + 0.02;
+    EXPECT_NEAR(points[i][0], c * dx + s * dy, 1e-9) << i;
+    EXPECT_NEAR(points[i][1], -s * dx + c * dy, 1e-9) << i;
+  }
 }
