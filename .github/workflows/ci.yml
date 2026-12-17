@@ -42,3 +42,27 @@ jobs:
           timeout 20 ros2 topic echo --once /local_costmap/footprint geometry_msgs/msg/Polygon
           kill -INT $launch || true
           wait $launch || true
+
+  plain:
+    # The library without ROS: plain CMake build, tests, install, and a project that finds the installed package.
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libeigen3-dev liburdfdom-dev libgtest-dev nlohmann-json3-dev
+      - name: Build and test
+        run: |
+          cmake -S hull_footprint -B build -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/prefix"
+          cmake --build build -j
+          ctest --test-dir build --output-on-failure
+          cmake --install build
+      - name: Consumer
+        run: |
+          cmake -S hull_footprint/test/consumer -B consumer-build -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
+          cmake --build consumer-build
+          consumer-build/consumer "$RUNNER_TEMP/prefix/share/hull_footprint/example/example_robot.urdf"

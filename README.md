@@ -182,6 +182,11 @@ hull_footprint::Polygon footprint = model.footprint(joint_positions, 0.02);  // 
 
 `hull_footprint::DynamicFootprint` adds the publish rule above, without ROS.
 
+The library also builds without ROS, with plain CMake (Eigen 3, urdfdom; GoogleTest and nlohmann-json for the tests and
+the benchmark): `cmake -S hull_footprint -B build && cmake --build build && cmake --install build`. The same
+`find_package` then finds the installed package. Another CMake project can also pull it in with `FetchContent`
+(`SOURCE_SUBDIR hull_footprint`).
+
 ## Benchmark
 
 `hull_footprint_benchmark` times both models over a robot's named poses:

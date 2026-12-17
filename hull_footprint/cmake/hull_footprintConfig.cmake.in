@@ -1,0 +1,7 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Eigen3)
+find_dependency(urdfdom)
+include("${CMAKE_CURRENT_LIST_DIR}/hull_footprintTargets.cmake")
+check_required_components(hull_footprint)
