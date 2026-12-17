@@ -1,6 +1,12 @@
-# Uses an installed hull_footprint without ament: cmake -S test/consumer -B build -DCMAKE_PREFIX_PATH=<prefix>
-cmake_minimum_required(VERSION 3.16)
+# Uses hull_footprint from another CMake project: installed (cmake -S test/consumer -B build -DCMAKE_PREFIX_PATH=<prefix>)
+# or as a subproject (-DHULL_FOOTPRINT_SOURCE_DIR=<the hull_footprint directory>), which builds the library alone.
+cmake_minimum_required(VERSION 3.20)
 project(hull_footprint_consumer LANGUAGES CXX)
-find_package(hull_footprint CONFIG REQUIRED)
+if(HULL_FOOTPRINT_SOURCE_DIR)
+  include(CTest)
+  add_subdirectory(${HULL_FOOTPRINT_SOURCE_DIR} hull_footprint)
+else()
+  find_package(hull_footprint CONFIG REQUIRED)
+endif()
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE hull_footprint::hull_footprint)

@@ -36,7 +36,7 @@ The authors' own implementation is
 
 What this implementation adds:
 
-- **A C++ library with no ROS runtime dependencies** (`hull_footprint`, Eigen and urdfdom; built with ament_cmake):
+- **A C++ library with no ROS runtime dependencies** (`hull_footprint`, Eigen and urdfdom; built with ament_cmake or plain CMake):
   any planner or simulator can use the same footprint.
 - **Both of the paper's models:**
   - `collision`: the URDF's collision shapes;
@@ -182,10 +182,11 @@ hull_footprint::Polygon footprint = model.footprint(joint_positions, 0.02);  // 
 
 `hull_footprint::DynamicFootprint` adds the publish rule above, without ROS.
 
-The library also builds without ROS, with plain CMake (Eigen 3, urdfdom; GoogleTest and nlohmann-json for the tests and
-the benchmark): `cmake -S hull_footprint -B build && cmake --build build && cmake --install build`. The same
+The library also builds without ROS, with plain CMake: Eigen 3, urdfdom, nlohmann-json (the benchmark) and GoogleTest
+(the tests), in a shell with no ROS sourced (a sourced shell gives the ament build above, which works the same):
+`cmake -S hull_footprint -B build && cmake --build build && cmake --install build --prefix <dir>`. The same
 `find_package` then finds the installed package. Another CMake project can also pull it in with `FetchContent`
-(`SOURCE_SUBDIR hull_footprint`).
+(`SOURCE_SUBDIR hull_footprint`) or `add_subdirectory`: it then builds the library alone, ROS sourced or not.
 
 ## Benchmark
 

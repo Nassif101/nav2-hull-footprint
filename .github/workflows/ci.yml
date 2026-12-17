@@ -42,6 +42,14 @@ jobs:
           timeout 20 ros2 topic echo --once /local_costmap/footprint geometry_msgs/msg/Polygon
           kill -INT $launch || true
           wait $launch || true
+      - name: The library as a subproject, ROS sourced (library only, no tests)
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cmake -S src/nav2-hull-footprint/hull_footprint/test/consumer -B sub-build \
+            -DHULL_FOOTPRINT_SOURCE_DIR="$PWD/src/nav2-hull-footprint/hull_footprint"
+          cmake --build sub-build
+          test "$(ctest --test-dir sub-build -N | grep -c 'Test #')" = 0
+          sub-build/consumer src/nav2-hull-footprint/hull_footprint/example/example_robot.urdf
 
   plain:
     # The library without ROS: plain CMake build, tests, install, and a project that finds the installed package.

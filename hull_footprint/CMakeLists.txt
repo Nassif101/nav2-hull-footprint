@@ -1,12 +1,20 @@
-cmake_minimum_required(VERSION 3.16)
-project(hull_footprint VERSION 0.1.0 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.20)
+# The version is package.xml's: one place to bump it.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/package.xml hull_footprint_version REGEX "<version>")
+string(REGEX REPLACE ".*<version>([0-9.]+)</version>.*" "\\1" hull_footprint_version "${hull_footprint_version}")
+project(hull_footprint VERSION ${hull_footprint_version} LANGUAGES CXX)
 
-# An ament package in a ROS 2 workspace; without ament (no ROS sourced, or pulled in by another CMake project),
-# a plain CMake package with its own package config.
+# Built at the top level: an ament package when ament is found (colcon, or a sourced shell), else a plain CMake package
+# with its own package config. Pulled into another CMake project (FetchContent, add_subdirectory): the library only,
+# installed with that plain package config, whatever the shell has sourced.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(hull_footprint_top_level ON)
+  find_package(ament_cmake QUIET)
 else()
   set(hull_footprint_top_level OFF)
+endif()
+if(hull_footprint_top_level AND NOT ament_cmake_FOUND)
+  include(CTest)
 endif()
 
 # Eigen-heavy code: optimize unless the caller chose a build type.
@@ -14,16 +22,10 @@ if(hull_footprint_top_level AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-find_package(ament_cmake QUIET)
 find_package(Eigen3 REQUIRED)
 find_package(urdfdom REQUIRED)
-# The benchmark and the tests; a project that only links the library does not build them.
-if(ament_cmake_FOUND OR hull_footprint_top_level)
-  set(hull_footprint_extras ON)
-else()
-  set(hull_footprint_extras OFF)
-endif()
-option(HULL_FOOTPRINT_BUILD_TESTS "Build the tests" ${hull_footprint_extras})
+# The benchmark and the tests: built at the top level only.
+option(HULL_FOOTPRINT_BUILD_TESTS "Build the tests" ${hull_footprint_top_level})
 
 # Ground projection, convex hull, padding and the publish rule of a configuration-dependent
 # footprint. No ROS graph: the node lives in hull_footprint_ros.
@@ -49,7 +51,7 @@ install(DIRECTORY include/ DESTINATION include PATTERN "benchmark.hpp" EXCLUDE)
 install(DIRECTORY example/ DESTINATION share/${PROJECT_NAME}/example)
 
 # The update-cost benchmark (JSON in and out); not part of the exported library.
-if(hull_footprint_extras OR HULL_FOOTPRINT_BUILD_TESTS)
+if(hull_footprint_top_level OR HULL_FOOTPRINT_BUILD_TESTS)
   find_package(nlohmann_json REQUIRED)
   add_library(hull_footprint_benchmark_core STATIC src/benchmark.cpp)
   target_compile_options(hull_footprint_benchmark_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -84,8 +86,7 @@ else()
     COMPATIBILITY SameMinorVersion)
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}Config.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake DESTINATION ${config_dir})
-  if(HULL_FOOTPRINT_BUILD_TESTS)
-    include(CTest)
+  if(BUILD_TESTING AND HULL_FOOTPRINT_BUILD_TESTS)
     find_package(GTest REQUIRED)
     foreach(name ${test_names})
       add_executable(test_${name} test/test_${name}.cpp)
